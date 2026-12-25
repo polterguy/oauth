@@ -17,6 +17,10 @@ validators.mandatory:x:@.arguments/*/client_id
 validators.mandatory:x:@.arguments/*/redirect_uri
 validators.mandatory:x:@.arguments/*/code_challenge
 
+// Validated again, since a client might have been stored before its redirect URIs were validated.
+execute-file:/modules/oauth/validate-redirect-uri.hl
+   uri:x:@.arguments/*/redirect_uri
+
 // Looking up the client and its registered redirect URIs.
 .stored-uris
 data.connect:oauth
@@ -42,14 +46,10 @@ if
       return
          error:invalid_client
 
-// Rejecting a redirect URI that was not registered for this client (quoted to avoid partial matches).
+// Rejecting a redirect URI that is not exactly one of those registered for this client.
+json2lambda:x:@.stored-uris
 if
-   not
-      strings.contains:x:@.stored-uris
-         strings.concat
-            .:'"'
-            get-value:x:@.arguments/*/redirect_uri
-            .:'"'
+   not-exists:x:@json2lambda/*/={@.arguments/*/redirect_uri}
    .lambda
       strings.concat
          .:"OAuth authorize rejected: unregistered redirect_uri "

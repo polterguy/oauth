@@ -1,0 +1,13 @@
+/*
+ * Throws unless the specified [uri] is an address it is safe to navigate the browser to.
+ *
+ * It must be an absolute "scheme://..." URI, and never a scheme that runs script or renders content
+ * in this origin when the consent page navigates to it. Native clients that register a custom scheme
+ * (e.g. "cursor://") stay allowed.
+ */
+.arguments
+   uri:string
+
+validators.mandatory:x:@.arguments/*/uri
+validators.regex:x:@.arguments/*/uri
+   regex:"^(?!(?i)(javascript|data|vbscript|file|blob|about):)[a-zA-Z][a-zA-Z0-9+.\\-]*://[^\\s\"\\\\]+\\z"
