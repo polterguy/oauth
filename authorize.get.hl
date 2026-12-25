@@ -40,6 +40,10 @@ if
       .:bool:false
    .lambda
 
+      // Validated again, since a client might have been stored before its redirect URIs were validated.
+      execute-file:/modules/oauth/validate-redirect-uri.hl
+         uri:x:@.arguments/*/redirect_uri
+
       .stored-uris
       data.connect:oauth
          data.read
@@ -62,16 +66,13 @@ if
          .lambda
             set-value:x:@.invalid
                .:bool:true
-      else-if
-         not
-            strings.contains:x:@.stored-uris
-               strings.concat
-                  .:'"'
-                  get-value:x:@.arguments/*/redirect_uri
-                  .:'"'
-         .lambda
-            set-value:x:@.invalid
-               .:bool:true
+      else
+         json2lambda:x:@.stored-uris
+         if
+            not-exists:x:@json2lambda/*/={@.arguments/*/redirect_uri}
+            .lambda
+               set-value:x:@.invalid
+                  .:bool:true
       if
          eq:x:@.invalid
             .:bool:true
