@@ -12,8 +12,8 @@
  * by the backend, so it stays on the backend's own domain even when the dashboard is on another.
  *
  * A provider return carries no query string at all - the id_token arrives in the URL fragment, which
- * browsers never send to the server. So an invocation without [client_id] is a return leg, and the
- * request being consented to is restored by the page itself from session storage.
+ * browsers never send to the server. So an invocation without [client_id] and [redirect_uri] is a return
+ * leg, and the request being consented to is restored by the page itself from session storage.
  */
 // OAuth clients send spec-defined but varied parameters; accept any and read what we need.
 .arguments:*
@@ -24,11 +24,14 @@ response.headers.set
 
 /*
  * Telling the two arrivals apart. Only a fresh request carries the OAuth parameters, and only a fresh
- * request can be validated here - on a return leg there is nothing in the URL to validate.
+ * request can be validated here - on a return leg there is nothing in the URL to validate. The page
+ * navigates to [redirect_uri] if the user denies the request, so a request having one is always validated.
  */
 .returning:bool:false
 if
-   null:x:@.arguments/*/client_id
+   and
+      null:x:@.arguments/*/client_id
+      null:x:@.arguments/*/redirect_uri
    .lambda
       set-value:x:@.returning
          .:bool:true
@@ -39,6 +42,10 @@ if
    eq:x:@.returning
       .:bool:false
    .lambda
+
+      // Validated again, since a client might have been stored before its redirect URIs were validated.
+      execute-file:/modules/oauth/validate-redirect-uri.hl
+         uri:x:@.arguments/*/redirect_uri
 
       .stored-uris
       data.connect:oauth
@@ -62,16 +69,13 @@ if
          .lambda
             set-value:x:@.invalid
                .:bool:true
-      else-if
-         not
-            strings.contains:x:@.stored-uris
-               strings.concat
-                  .:'"'
-                  get-value:x:@.arguments/*/redirect_uri
-                  .:'"'
-         .lambda
-            set-value:x:@.invalid
-               .:bool:true
+      else
+         json2lambda:x:@.stored-uris
+         if
+            not-exists:x:@json2lambda/*/={@.arguments/*/redirect_uri}
+            .lambda
+               set-value:x:@.invalid
+                  .:bool:true
       if
          eq:x:@.invalid
             .:bool:true

@@ -13,13 +13,17 @@
 validators.mandatory:x:@.arguments/*/redirect_uris
 
 /*
- * Every redirect URI must be an absolute "scheme://..." URI, and never a scheme that runs script or
- * renders content in this origin when the consent page navigates to it. Native clients that register
- * a custom scheme (e.g. "cursor://") stay allowed.
+ * Validating every redirect URI, and copying nothing but its value, since a nested object or a name
+ * would otherwise be stored without having been validated.
  */
+.redirect-uris
 for-each:x:@.arguments/*/redirect_uris/*
-   validators.regex:x:@.dp/#
-      regex:"^(?!(?i)(javascript|data|vbscript|file|blob|about):)[a-zA-Z][a-zA-Z0-9+.\\-]*://\\S+$"
+   execute-file:/modules/oauth/validate-redirect-uri.hl
+      uri:x:@.dp/#
+   unwrap:x:+/*/*
+   add:x:@.redirect-uris
+      .
+         .:x:@.dp/#
 
 // Generating a client identifier.
 .client-id
@@ -31,7 +35,7 @@ set-value:x:@.client-id
 // Serializing the redirect URIs to a JSON array for storage.
 .redirect-uris-json
 set-value:x:@.redirect-uris-json
-   lambda2json:x:@.arguments/*/redirect_uris/*
+   lambda2json:x:@.redirect-uris/*
 
 // Persisting the client.
 data.connect:oauth
@@ -59,7 +63,7 @@ set-value:x:@.response/*/client_id
 set-value:x:@.response/*/client_name
    get-value:x:@.arguments/*/client_name
 add:x:@.response/*/redirect_uris
-   get-nodes:x:@.arguments/*/redirect_uris/*
+   get-nodes:x:@.redirect-uris/*
 
 // Recording the registration in the audit log.
 strings.concat
