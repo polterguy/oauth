@@ -109,6 +109,9 @@ else-if
 
       validators.mandatory:x:@.arguments/*/refresh_token
 
+      // Roles the user had at the moment of consent.
+      .granted
+
       // Looking up the opaque refresh token.
       data.connect:oauth
          data.read
@@ -135,7 +138,7 @@ else-if
          set-value:x:@.username
             get-value:x:@data.read/0/*/username
          json2lambda:x:@data.read/0/*/roles
-         add:x:@.roles
+         add:x:@.granted
             get-nodes:x:@json2lambda/*
 
          // Rotating - the presented refresh token is now spent.
@@ -144,6 +147,47 @@ else-if
             where
                and
                   token.eq:x:@.arguments/*/refresh_token
+
+      /*
+       * Reading the roles the user has now, since the roles of the refresh token are the ones the user had
+       * at the moment of consent. A user that no longer exists cannot refresh a token.
+       */
+      data.connect:[generic|magic]
+         data.read
+            table:users
+            columns
+               username
+            where
+               and
+                  username.eq:x:@.username
+         if
+            not-exists:x:@data.read/*
+            .lambda
+               strings.concat
+                  .:"OAuth token rejected: user no longer exists, user "
+                  get-value:x:@.username
+               log.error:x:-
+               response.status.set:400
+               return
+                  error:invalid_grant
+                  error_description:Refresh token is invalid
+         data.read
+            table:users_roles
+            columns
+               role
+            where
+               and
+                  user.eq:x:@.username
+
+         // Keeping the granted roles the user still has. A token never gains roles by being refreshed.
+         for-each:x:@data.read/*/*/role
+            if
+               exists:x:@.granted/*/={@.dp/#}
+               .lambda
+                  unwrap:x:+/*/*
+                  add:x:@.roles
+                     .
+                        .:x:@.dp/#
 
 else
    strings.concat

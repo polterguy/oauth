@@ -38,7 +38,8 @@ Everything below happens automatically once the client is pointed at the MCP URL
    `refresh_token` grant; no further consent is needed.
 
 The user's identity and roles are snapshotted **at the moment of consent** (the one point a human is
-present) and carried through the code → token → refresh chain.
+present) and carried through the code → token → refresh chain. Every refresh requires the user to still
+exist in Magic, and removes the roles the user no longer has.
 
 ## Files
 
@@ -74,7 +75,8 @@ Authorization codes are **not** stored in a table — they're short-lived (60 s)
 - **Refresh tokens are opaque, not JWTs** — so they can never be replayed as access tokens — and are
   **rotated** on every use (the presented one is deleted, a new one issued).
 - **Redirect URIs are validated** against the client's registered set on both `authorize` legs; an
-  unknown client or redirect gets a `400` error page, **never a redirect** (no open redirector).
+  unknown client or redirect gets a `400` error page, **never a redirect** (no open redirector). The page
+  only navigates to the address the server validated and injected into it, never to one from its own URL.
 - **The token is only as privileged as the consenting user.** Consenting `root` yields a `root` token.
   To cap the blast radius regardless of who consents, mint a dedicated limited role in
   `authorize.post.hl` instead of copying the user's roles, or map OAuth scopes to a role subset.
@@ -138,7 +140,8 @@ Before adding it, sanity-check that `curl $HOST/.well-known/oauth-authorization-
 ## Known limitations (v1)
 
 - The access token inherits the user's **roles only** — not custom JWT claims (a deliberate choice).
-- Refresh tokens have no hard expiry; rotation is the only invalidation (besides deleting the row).
+- Refresh tokens have no hard expiry; rotation, deleting the user, and deleting the row
+  are what invalidates them.
 - No revocation, introspection, or `scopes`-to-role mapping yet — `scope` is accepted and echoed but
   not enforced; every token currently carries the user's full role set.
 - The browser/JS half of the consent page is verified by hand, not by an automated test.
