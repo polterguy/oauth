@@ -24,8 +24,7 @@ response.headers.set
 
 /*
  * Telling the two arrivals apart. Only a fresh request carries the OAuth parameters, and only a fresh
- * request can be validated here - on a return leg there is nothing in the URL to validate. The page
- * navigates to [redirect_uri] if the user denies the request, so a request having one is always validated.
+ * request can be validated here - on a return leg there is nothing in the URL to validate.
  */
 .returning:bool:false
 if
@@ -95,7 +94,13 @@ if
       set-value:x:@.client-name
          .:An application
 
-// Building the consent + login page, then injecting the client's display name.
+/*
+ * Building the consent + login page, then injecting the client's display name and the validated redirect URI.
+ *
+ * The page navigates to the redirect URI if the user denies the request, and must only use the one injected
+ * here. Reading it from its own URL is not safe, since a URL can carry the parameter more than once, and the
+ * browser and the server do not agree upon which one of them it is.
+ */
 .html:@"<!DOCTYPE html>
 <html lang='en'>
 <head>
@@ -125,7 +130,7 @@ button:disabled{opacity:.6;cursor:default}
 .busy{color:#6b6b68;font-size:.92rem;margin:0}
 </style>
 </head>
-<body>
+<body data-redirect='{{REDIRECT}}'>
 <div class='card'>
 <div id='consent'>
 <h1>Authorize access</h1>
@@ -190,7 +195,7 @@ consent(t,request(),fail);
 }
 
 function deny(){
-var r=P.get('redirect_uri');
+var r=document.body.dataset.redirect;
 if(!r){err.textContent='Request denied.';return;}
 location.href=r+(r.indexOf('?')>=0?'&':'?')+'error=access_denied&state='+encodeURIComponent(P.get('state')||'');
 }
@@ -261,4 +266,19 @@ set-value:x:@.html
    strings.replace:x:@.html
       .:{{CLIENT}}
       strings.html-encode:x:@.client-name
+
+// Only a fresh request has a redirect URI, and it has been validated above.
+if
+   eq:x:@.returning
+      .:bool:false
+   .lambda
+      set-value:x:@.html
+         strings.replace:x:@.html
+            .:{{REDIRECT}}
+            strings.html-encode:x:@.arguments/*/redirect_uri
+else
+   set-value:x:@.html
+      strings.replace:x:@.html
+         .:{{REDIRECT}}
+         .:
 return:x:@.html
